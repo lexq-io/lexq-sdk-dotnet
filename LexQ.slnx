@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="src/LexQ/LexQ.csproj" />
+  <Project Path="tests/LexQ.Tests/LexQ.Tests.csproj" />
+</Solution>

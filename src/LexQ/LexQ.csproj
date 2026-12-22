@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Version>0.1.0</Version>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IsAotCompatible>true</IsAotCompatible>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <PackageId>LexQ</PackageId>
+    <Description>The .NET client for the LexQ execution API.</Description>
+    <Authors>LexQ</Authors>
+    <PackageTags>lexq sdk api-client rule-engine business-rules decision-engine</PackageTags>
+    <PackageProjectUrl>https://lexq.io</PackageProjectUrl>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <RepositoryUrl>https://github.com/lexq-io/lexq-sdk-dotnet</RepositoryUrl>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="../../README.md" Pack="true" PackagePath="/" Visible="false" />
+    <InternalsVisibleTo Include="LexQ.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- IsAotCompatible adds this package of analyzers, in a version that comes with the .NET SDK.
+         With the version named here, packages.lock.json holds for every SDK. -->
+    <KnownILLinkPack Update="Microsoft.NET.ILLink.Tasks" ILLinkPackVersion="10.0.16" />
+  </ItemGroup>
+
+</Project>

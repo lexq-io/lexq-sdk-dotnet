@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- Where .NET 10 is not installed, the tests run on the next version that is. -->
+    <RollForward>Major</RollForward>
+    <IsPackable>false</IsPackable>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <!-- The generator of Contract.cs is a file of its own with a Main and #: lines, which this
+         project compiles too. -->
+    <DefineConstants>$(DefineConstants);LEXQ_TESTS</DefineConstants>
+    <Features>$(Features);FileBasedProgram</Features>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.0.0" />
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+    <ProjectReference Include="../../src/LexQ/LexQ.csproj" />
+    <Compile Include="../../scripts/GenerateContract.cs" Link="GenerateContract.cs" />
+    <Using Include="Xunit" />
+    <!-- Where the tests find README.md, spec/, and the other files they read. -->
+    <AssemblyMetadata Include="Repository" Value="$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)../..'))" />
+  </ItemGroup>
+
+</Project>

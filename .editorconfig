@@ -1,0 +1,32 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+indent_style = space
+indent_size = 2
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.cs]
+indent_size = 4
+csharp_style_namespace_declarations = file_scoped:warning
+dotnet_sort_system_directives_first = true
+# The build fails when the indentation or the spacing of the code is off.
+dotnet_diagnostic.IDE0055.severity = warning
+dotnet_diagnostic.IDE0161.severity = warning
+
+[src/**.cs]
+# The build fails when a file has a using that it does not need, and when an await could go on in
+# the synchronization context of the caller.
+dotnet_diagnostic.IDE0005.severity = warning
+dotnet_diagnostic.CA2007.severity = warning
+
+[tests/**.cs]
+# Tests of what a call throws at once instead of from its task, and of calls that get no token.
+dotnet_diagnostic.xUnit1051.severity = none
+dotnet_diagnostic.xUnit2014.severity = none
+# Objects that a test makes once and leaves to the garbage collector.
+dotnet_diagnostic.CA1001.severity = none
+dotnet_diagnostic.CA1861.severity = none
+dotnet_diagnostic.CA1869.severity = none

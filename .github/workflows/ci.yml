@@ -1,0 +1,83 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build on .NET ${{ matrix.dotnet }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        # 10 is the oldest supported .NET version, as README.md and Directory.Build.props say.
+        dotnet: ["10", "11"]
+    steps:
+      # No token left on disk: nothing in this job pushes.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # In a folder of its own, away from the .NET versions that the runner comes with.
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
+        with:
+          dotnet-version: ${{ matrix.dotnet }}.0.x
+          # By default, the action installs the runtime of the newest LTS version too.
+          skip-lts-prepass: true
+
+      # The tests are built for .NET 10, and run on a later version only where 10 is missing.
+      - name: Check that .NET ${{ matrix.dotnet }} is the only one the tests can run on
+        run: |
+          dotnet --list-runtimes
+          test "$(dotnet --list-runtimes | grep -c '^Microsoft.NETCore.App ')" = 1
+          dotnet --list-runtimes | grep '^Microsoft.NETCore.App ${{ matrix.dotnet }}\.'
+
+      # GitHub sets CI to true, and Directory.Build.props then makes the restore fail when a
+      # package differs from its packages.lock.json.
+      - run: dotnet build --configuration Release
+      - run: dotnet test --configuration Release --no-build
+      - run: dotnet pack --configuration Release --no-build --output artifacts
+
+  # The client opens its connections itself and checks their sockets before it uses them again.
+  # Sockets differ between systems.
+  systems:
+    name: Test on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, windows-2025]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
+        with:
+          dotnet-version: 10.0.x
+          skip-lts-prepass: true
+      - run: dotnet build --configuration Release
+      - run: dotnet test --configuration Release --no-build
+
+  # The check for the main branch's ruleset to require. It passes only when every job
+  # in needs passed, so jobs can be added to needs without editing the ruleset.
+  tests-passed:
+    name: Tests passed
+    needs: [build, systems]
+    if: always()
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - run: test "$FAILED" = false
+        env:
+          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}
