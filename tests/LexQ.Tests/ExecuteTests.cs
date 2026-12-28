@@ -316,6 +316,43 @@ public sealed class ExecuteTests
         Assert.IsType<LexqException>(Record.Exception(() => lexq.Clock.Run(lexq.Client.ExecuteAsync("g", facts, int (error) => throw error))));
     }
 
+    [Fact]
+    public void ATaskThatIsTheFallbacksValueEndsBeforeTheCall()
+    {
+        var lexq = new FakeLexq(Fails(400));
+        var facts = new Dictionary<string, object?>();
+        var failure = new FormatException();
+        async Task FailAsync()
+        {
+            await Task.Delay(Seconds(1), lexq.Clock);
+            throw failure;
+        }
+        // The value of each of these fallbacks is a task that fails.
+        foreach (Func<Task<ExecuteResult<Task>>> call in new Func<Task<ExecuteResult<Task>>>[]
+        {
+            () => lexq.Client.ExecuteAsync("g", facts, _ => FailAsync()),
+            () => lexq.Client.ExecuteAsync("g", facts, async _ => await FailAsync()),
+            () => lexq.Client.ExecuteAsync("g", facts, async _ =>
+            {
+                await Task.Delay(Seconds(1), lexq.Clock);
+                return FailAsync();
+            }),
+        })
+        {
+            Assert.Same(failure, Assert.Throws<FormatException>(() => lexq.Clock.Run(call())));
+        }
+
+        // When a generic method passes an async lambda on, the lambda's task is the value too.
+        Task<ExecuteResult<T>> Execute<T>(Func<LexqException, T> fallback) => lexq.Client.ExecuteAsync("g", facts, fallback);
+        Task<int> value = lexq.Clock.Run(Execute(async _ =>
+        {
+            await Task.Delay(Seconds(1), lexq.Clock);
+            return 7;
+        })).Value;
+        Assert.True(value.IsCompletedSuccessfully);
+        Assert.Equal(7, lexq.Clock.Run(value));
+    }
+
     private static readonly Dictionary<string, (Responder Answer, double Seconds, int Sent)> s_cancellations = new()
     {
         ["before the call"] = (Decides, 0, 0),

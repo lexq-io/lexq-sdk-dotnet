@@ -4,7 +4,7 @@ These rules cover every change to this repository. What the package must do is i
 SDK specification, copied into [spec/SPEC.md](spec/SPEC.md), and how it does that in .NET is
 in [CONTRACT.md](CONTRACT.md). The repository holds the client, its contract tests, and
 `src/LexQ/Contract.cs`, which `scripts/GenerateContract.cs` writes from `spec/values.json`.
-`.github/workflows/release.yml` uploads a tagged version to nuget.org.
+`.github/workflows/release.yml` stages a tagged version on nuget.org.
 
 - No test calls LexQ, and a test that needs a server uses a fake one. A change to how a call
   is sent or read also gets one real call against a live tenant before it lands. Outputs
@@ -50,11 +50,13 @@ in [CONTRACT.md](CONTRACT.md). The repository holds the client, its contract tes
   once CI has passed on the commit that the merge adds to main, push the matching
   `v<version>` tag on that commit. The release workflow checks that CI passed on the tagged
   commit, that main holds it, and that the tag names the version in `src/LexQ/LexQ.csproj`. It
-  then builds, tests, and packs that version, and uploads it to nuget.org as a trusted
+  then builds, tests, and packs that version, and stages it on nuget.org as a trusted
   publisher once a maintainer approves the run in the `nuget` environment. Approve a run only
-  for a tag you pushed, and only after its build job shows that the three checks passed. Never
-  upload a build by hand. nuget.org refuses a second upload of a version, and deleting one only
-  hides it from search, so a mistake is fixed only by releasing another version.
+  for a tag you pushed, and only after its build job shows that the three checks passed. A
+  staged version is not public until a maintainer signs in to nuget.org and promotes it. Never
+  upload a build by hand. nuget.org refuses a second upload of a public version, and deleting
+  one only hides it from search, so a mistake in one is fixed only by releasing another
+  version.
 - Pick the version number by what breaks. A change is breaking when a call that used to work
   now fails or does something else, when code that used to compile no longer does, or when a
   program compiled against the previous version no longer runs. That includes removing or

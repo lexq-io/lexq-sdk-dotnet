@@ -161,7 +161,9 @@ public sealed class LexqClient : IDisposable
         static async Task<ExecuteResult<T>> EndAsync(Task<Ending> call, Func<LexqException, T> fallback)
         {
             Ending ending = await call.ConfigureAwait(false);
-            return ending.Decision is { } decision ? new(decision) : new(fallback(ending.Error!), ending.Error!);
+            return ending.Decision is { } decision
+                ? new(decision)
+                : new(await FinishAsync(fallback(ending.Error!)).ConfigureAwait(false), ending.Error!);
         }
     }
 
@@ -185,8 +187,21 @@ public sealed class LexqClient : IDisposable
                 return new(decision);
             }
             Task<T> value = fallback(ending.Error!) ?? throw new InvalidOperationException("The fallback returned null instead of a task");
-            return new(await value.ConfigureAwait(false), ending.Error!);
+            return new(await FinishAsync(await value.ConfigureAwait(false)).ConfigureAwait(false), ending.Error!);
         }
+    }
+
+    /// <summary>Returns the value of a fallback, once it has ended if it is a task.</summary>
+    private static async Task<T> FinishAsync<T>(T value)
+    {
+        // An async lambda that only throws and declares no return type has no value, so the compiler
+        // takes its task for the value. A caller has no reason to wait for that task. The client does,
+        // and the exception in the task ends the call.
+        if (value is Task task)
+        {
+            await task.ConfigureAwait(false);
+        }
+        return value;
     }
 
     /// <summary>
