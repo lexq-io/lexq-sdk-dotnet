@@ -34,10 +34,10 @@ returns the decision. This package makes that call, with four safeguards:
 - Every call requires a fallback, which returns the value your service uses when the call
   fails.
 
-[spec/SPEC.md](https://github.com/lexq-io/lexq-sdk-dotnet/blob/v0.1.0/spec/SPEC.md) spells
+[spec/SPEC.md](https://github.com/lexq-io/lexq-sdk-dotnet/blob/v0.1.1/spec/SPEC.md) spells
 out each safeguard and how the package reads LexQ's responses. It is an unchanged copy of
 one version of the LexQ SDK specification.
-[CONTRACT.md](https://github.com/lexq-io/lexq-sdk-dotnet/blob/v0.1.0/CONTRACT.md) says which
+[CONTRACT.md](https://github.com/lexq-io/lexq-sdk-dotnet/blob/v0.1.1/CONTRACT.md) says which
 version that is, where the package does not yet do what that version says, and how the
 specification maps onto .NET.
 
@@ -58,7 +58,8 @@ public sealed class Checkout(LexqClient client)
 {
     /// <summary>Returns what to charge for an order, and whether a rule blocked it.</summary>
     public async Task<(LexqDecimal Charge, bool Blocked)> ChargeAsync(
-        string groupId, string orderId, string customerKey, decimal amount, CancellationToken cancellationToken = default)
+        string groupId, string orderId, string customerKey, decimal amount,
+        CancellationToken cancellationToken = default)
     {
         var result = await client.ExecuteAsync(
             groupId,
@@ -83,7 +84,9 @@ public sealed class Checkout(LexqClient client)
 
         // Store decision.TraceId with the order.
         // A rule that changed paymentAmount put the new value in MutatedFacts.
-        LexqDecimal charge = decision.MutatedFacts.GetValueOrDefault("paymentAmount") is LexqDecimal changed ? changed : amount;
+        LexqDecimal charge = decision.MutatedFacts.GetValueOrDefault("paymentAmount") is LexqDecimal changed
+            ? changed
+            : amount;
         // A BLOCK action does not fail the call. It sets isBlocked: true in one of the layers.
         bool blocked = new[] { decision.GeneratedVariables, decision.MutatedFacts, decision.InputFacts }
             .Any(layer => layer.GetValueOrDefault("isBlocked") is true);
@@ -119,7 +122,7 @@ with one, convert it with `(decimal)number`, which throws an `OverflowException`
 `LexqDecimal` from `LexqDecimal.Parse` when the amount has more digits than a `decimal`
 holds. A `double` goes out as its `ToString()` writes it in the invariant culture, so `0.1`
 goes out as `0.1` and `0.0000001` as `1E-07`.
-[CONTRACT.md](https://github.com/lexq-io/lexq-sdk-dotnet/blob/v0.1.0/CONTRACT.md#rules-only-net-has)
+[CONTRACT.md](https://github.com/lexq-io/lexq-sdk-dotnet/blob/v0.1.1/CONTRACT.md#rules-only-net-has)
 lists the types that the facts and the contexts can hold, and what the client refuses. A
 string such as `"150000"` stays a string, and when an enabled rule reads a fact registered as
 NUMBER, LexQ can answer it with `400` (`P-060`).
@@ -180,10 +183,14 @@ refuses a value in the facts or the contexts, the message names it by its key pa
 decision returns only its trace ID, and that of a result its source with the trace ID or the
 reason. A logger that writes out every property of an object writes the facts too.
 
-`ExecuteAsync` throws at once when the calling code makes a mistake, such as an empty group
-ID, and reads the facts and the contexts before it returns its task. The fallback can be
-async. A lambda that only throws needs its return type in front, as in
-`decimal (error) => throw error`, because the compiler cannot infer it. The fallback runs on
+`ExecuteAsync` throws at once when an argument is missing or out of range, such as an empty
+group ID, and reads the facts and the contexts before it returns its task.
+
+The fallback can be async when it returns a `Task`, not a `ValueTask`. It can throw when your
+service must not go on without a decision, as for a transfer, and awaiting the call then
+throws that exception. Put the return type in front of a lambda that only throws, because the
+compiler cannot infer the type of its value: `decimal (error) => throw error` or
+`async Task<decimal> (error) => { await LogAsync(error); throw error; }`. The fallback runs on
 the calling thread when the call ends without waiting for anything, as it does while the
 circuit breaker is open, and otherwise on a thread-pool thread, outside the caller's
 synchronization context.
@@ -213,13 +220,13 @@ tools, mainly Claude Code. I decide each change, read every commit and diff befo
 push it, and merge every pull request myself. Dependabot pushes its own branches to
 propose new versions of the CI actions and of the packages that the build and the tests
 use, and I read those changes before I merge them. The rules for changing the package are in
-[CONTRIBUTING.md](https://github.com/lexq-io/lexq-sdk-dotnet/blob/v0.1.0/CONTRIBUTING.md).
+[CONTRIBUTING.md](https://github.com/lexq-io/lexq-sdk-dotnet/blob/v0.1.1/CONTRIBUTING.md).
 
 ## Security
 
 Report a vulnerability privately, as described in
-[SECURITY.md](https://github.com/lexq-io/lexq-sdk-dotnet/blob/v0.1.0/SECURITY.md).
+[SECURITY.md](https://github.com/lexq-io/lexq-sdk-dotnet/blob/v0.1.1/SECURITY.md).
 
 ## License
 
-[Apache-2.0](https://github.com/lexq-io/lexq-sdk-dotnet/blob/v0.1.0/LICENSE)
+[Apache-2.0](https://github.com/lexq-io/lexq-sdk-dotnet/blob/v0.1.1/LICENSE)

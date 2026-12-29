@@ -43,6 +43,14 @@ public sealed partial class ReadmeTests
         return (assembly.ToArray(), [.. diagnostics.Select(each => $"{each.Id}: {each.GetMessage(System.Globalization.CultureInfo.InvariantCulture)}")]);
     }
 
+    /// <summary>Returns a call of the method in the compiled example.</summary>
+    private static Func<Task<(LexqDecimal Charge, bool Blocked)>> ChargeAsync(byte[] assembly, LexqClient client)
+    {
+        Type checkout = Assembly.Load(assembly).GetType("Checkout")!;
+        object instance = Activator.CreateInstance(checkout, client)!;
+        return () => (Task<(LexqDecimal, bool)>)checkout.GetMethod("ChargeAsync")!.Invoke(instance, ["group-1", "42", "customer-1", 150000m, CancellationToken.None])!;
+    }
+
     [Fact]
     public async Task TheExample()
     {
@@ -53,8 +61,7 @@ public sealed partial class ReadmeTests
         string answer = "";
         using var server = new RawServer(request => request.AnswerAsync(Http(200, answer)));
         using LexqClient client = server.Connect();
-        Type checkout = Assembly.Load(assembly).GetType("Checkout")!;
-        object instance = Activator.CreateInstance(checkout, client)!;
+        Func<Task<(LexqDecimal Charge, bool Blocked)>> chargeAsync = ChargeAsync(assembly, client);
         foreach ((string sent, string charge, bool blocked) in new[]
         {
             (Decision + "}}", "150000", false),
@@ -67,8 +74,8 @@ public sealed partial class ReadmeTests
         })
         {
             answer = sent;
-            var result = await (Task<(LexqDecimal, bool)>)checkout.GetMethod("ChargeAsync")!.Invoke(instance, ["group-1", "42", "customer-1", 150000m, CancellationToken.None])!;
-            Assert.Equal((charge, blocked), (result.Item1.ToString(), result.Item2));
+            (LexqDecimal amount, bool isBlocked) = await chargeAsync();
+            Assert.Equal((charge, blocked), (amount.ToString(), isBlocked));
         }
         Assert.All(server.Requests, request =>
         {
@@ -87,13 +94,27 @@ public sealed partial class ReadmeTests
         Assert.Contains("ExecuteAsync", Assert.Single(diagnostics), StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void AFallbackThatOnlyThrowsCompilesWithItsReturnType()
+    [Theory]
+    [InlineData("decimal (error) => throw error")]
+    [InlineData("async Task<decimal> (error) => { await LogAsync(error); throw error; }")]
+    public async Task AFallbackThatOnlyThrowsNeedsItsReturnType(string fallback)
     {
-        const string Throws = "decimal (error) => throw error";
-        Assert.Contains($"`{Throws}`", s_readme, StringComparison.Ordinal);
-        Assert.Empty(Compile(Example.Replace("error => amount,", Throws + ",", StringComparison.Ordinal)).Diagnostics);
-        Assert.NotEmpty(Compile(Example.Replace("error => amount,", "error => throw error,", StringComparison.Ordinal)).Diagnostics);
+        static string With(string fallback) => $$"""
+            using static Log;
+            {{Example.Replace("error => amount,", fallback + ",", StringComparison.Ordinal)}}
+            public static class Log { public static Task LogAsync(Exception error) => Task.CompletedTask; }
+            """;
+
+        Assert.Contains($"`{fallback}`", s_readme, StringComparison.Ordinal);
+        (byte[] assembly, string[] diagnostics) = Compile(With(fallback));
+        Assert.Empty(diagnostics);
+        using var server = new RawServer(request => request.AnswerAsync(Http(400, "")));
+        using LexqClient client = server.Connect();
+        await Assert.ThrowsAsync<LexqException>(ChargeAsync(assembly, client));
+
+        string untyped = Regex.Replace(fallback, @"\S+ \(error\)", "error");
+        Assert.NotEqual(fallback, untyped);
+        Assert.NotEmpty(Compile(With(untyped)).Diagnostics);
     }
 
     // The next four patterns are for the README's links. A line can start with quote and list markers.

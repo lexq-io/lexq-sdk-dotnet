@@ -69,15 +69,24 @@ jobs:
       - run: dotnet build --configuration Release
       - run: dotnet test --configuration Release --no-build
 
-  # The check for the main branch's ruleset to require. It passes only when every job
-  # in needs passed, so jobs can be added to needs without editing the ruleset.
+  # The check for the main branch's ruleset to require. It passes only when every other job of the
+  # run passed, so a new job only has to be listed in needs, which makes this one wait for it.
   tests-passed:
     name: Tests passed
     needs: [build, systems]
     if: always()
     runs-on: ubuntu-26.04
     timeout-minutes: 5
+    permissions:
+      actions: read
     steps:
-      - run: test "$FAILED" = false
+      # GitHub cancels a job that gets no runner, and needs can still show no failure then. So this
+      # step reads how each job of the run ended.
+      - run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" \
+            --jq '.jobs[] | select(.name != "Tests passed") | "\(.conclusion) \(.name)"' > jobs.txt
+          cat jobs.txt
+          test -s jobs.txt
+          test "$(grep -c -v '^success ' jobs.txt)" = 0
         env:
-          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}
+          GH_TOKEN: ${{ github.token }}
